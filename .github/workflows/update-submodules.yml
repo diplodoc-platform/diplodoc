@@ -81,6 +81,8 @@ jobs:
           fi
           npm install --package-lock-only --ignore-scripts --no-audit --no-fund
           npm ci --ignore-scripts --no-audit --no-fund
+          # npm ci can install an incompatible peer across workspace boundaries.
+          npm ls @gravity-ui/page-constructor @gravity-ui/components @gravity-ui/uikit --all > /dev/null
 
       - name: Check if there are changes
         run: |
