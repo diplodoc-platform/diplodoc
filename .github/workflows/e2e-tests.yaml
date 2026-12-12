@@ -84,6 +84,8 @@ jobs:
     name: "Run E2E Tests"
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      STANDALONE_CLI: ${{ inputs.candidate_repository == 'diplodoc-platform/cli' }}
 
     steps:
       - name: Checkout repository
@@ -144,18 +146,37 @@ jobs:
           retention-days: 7
 
       - name: Setup node_modules
+        if: env.STANDALONE_CLI != 'true'
         run: |
           npm i
           npm run reset -- -u -q
 
+      # Keep the CLI candidate's locked runtime independent of root React
+      # overrides and build exactly the fixtures the browser will serve.
+      - name: Build the standalone CLI and testpack
+        if: env.STANDALONE_CLI == 'true'
+        run: |
+          npm ci --prefix packages/cli --no-workspaces --ignore-scripts
+          npm ci --prefix devops/testpack --no-workspaces --ignore-scripts
+          npm run --prefix packages/cli --no-workspaces build
+          npm run --prefix devops/testpack --no-workspaces build
+          cd devops/testpack
+          node ../../packages/cli/build/index.js build -i docs/input -o docs/output
+
       - name: Install Playwright browsers
-        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        if: steps.playwright-cache.outputs.cache-hit != 'true' && env.STANDALONE_CLI != 'true'
         run: npx playwright install --with-deps
 
+      - name: Install Chromium from the testpack lockfile
+        if: env.STANDALONE_CLI == 'true'
+        run: devops/testpack/node_modules/.bin/playwright install --with-deps chromium
+
       - name: Build projects
+        if: env.STANDALONE_CLI != 'true'
         run: npm run build -- --verbose
 
       - name: Link CLI binaries
+        if: env.STANDALONE_CLI != 'true'
         run: npm i @diplodoc/cli --ignore-scripts
 
       # The install above prunes everything it does not know about, including the
@@ -165,11 +186,27 @@ jobs:
       # to the workspace link in the repository root. Re-run reset so the layout
       # survives into the test step; -q makes it a relink with no reinstall.
       - name: Restore workspace links
+        if: env.STANDALONE_CLI != 'true'
         run: npm run reset -- -u -q
 
       - name: Run E2E tests
         id: browser
-        run: npm run test
+        env:
+          CLI_CANDIDATE_SHA: ${{ inputs.candidate_sha }}
+        run: |
+          if [ "$STANDALONE_CLI" != 'true' ]; then
+            exec npm run test
+          fi
+
+          cd devops/testpack
+          export PR_SHA="$CLI_CANDIDATE_SHA"
+          export TESTPACK_ROOT="$PWD" CANDIDATE_CORPUS="$PWD/docs/output"
+          export BROWSER_ARTIFACTS="$PWD/.playwright/cli"
+          mkdir -p "$BROWSER_ARTIFACTS"
+          node scripts/candidate-browser.js
+          node_modules/.bin/playwright test \
+            --config "$BROWSER_ARTIFACTS/candidate-playwright.config.ts" \
+            --update-snapshots=none --output .playwright/result
 
       - name: Upload test results
         if: always() && (steps.browser.outcome == 'success' || steps.browser.outcome == 'failure')
@@ -180,6 +217,7 @@ jobs:
             devops/testpack/.playwright/result/
             devops/testpack/.playwright/html/
             devops/testpack/.playwright/json/
+            devops/testpack/.playwright/cli/
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 7
