@@ -227,5 +227,31 @@ test("reusable E2E runs read-only without secrets and preserves browser report e
     source.indexOf("run: node scripts/e2e-candidate.js") <
       source.indexOf("- name: Setup node_modules"),
   );
-  assert.match(source, /run: npm run test/);
+  assert.ok(
+    source.includes(`if [ "$STANDALONE_CLI" != 'true' ]; then
+            exec npm run test
+          fi`),
+  );
+  assert.ok(
+    source.includes("devops/testpack/node_modules/.bin/playwright install"),
+  );
+  assert.ok(source.includes("--update-snapshots=none"));
+  assert.match(
+    source,
+    /inputs.candidate_repository == 'diplodoc-platform\/cli'/,
+  );
+  for (const dir of ["packages/cli", "devops/testpack"]) {
+    assert.ok(
+      source.includes(
+        `npm ci --prefix ${dir} --no-workspaces --ignore-scripts`,
+      ),
+    );
+  }
+  assert.ok(
+    source.includes(
+      "node ../../packages/cli/build/index.js build -i docs/input -o docs/output",
+    ),
+  );
+  assert.ok(source.includes("node scripts/candidate-browser.js"));
+  assert.ok(source.includes("devops/testpack/.playwright/cli/"));
 });
