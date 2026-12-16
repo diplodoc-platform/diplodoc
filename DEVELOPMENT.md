@@ -50,10 +50,13 @@ Once running, you can:
 
 ## Reproduce the public browser check
 
-The [E2E Tests workflow](.github/workflows/e2e-tests.yaml) runs on pull requests
-that change package, extension or testpack revisions, or modify the E2E setup.
-It also runs on pushes to `master` and supports manual and reusable runs. The
-metapackage PR run tests the GitHub merge commit. Each run uploads
+The [PR workflow](.github/workflows/e2e-pr.yaml) reports
+`Public browser testpack gate` on every pull request. It compares the PR head
+with its merge base and calls [E2E Tests](.github/workflows/e2e-tests.yaml)
+on the GitHub merge commit for package, extension, infra, testpack or E2E
+setup changes. Only a successful selection with no matching paths allows a
+skipped browser run. E2E Tests also runs on pushes to `master` and supports
+manual and reusable runs. Each browser job uploads
 `e2e-source.json` with the metapackage commit and any exact candidate override.
 The metapackage commit records the default submodule pins.
 
@@ -61,24 +64,64 @@ Use a fresh checkout. Set `METAPACKAGE_SHA` to the value from `e2e-source.json`
 before running these commands:
 
 ```sh
+set -e
 git clone https://github.com/diplodoc-platform/diplodoc.git
 cd diplodoc
 git fetch --no-tags origin "$METAPACKAGE_SHA"
 git checkout --detach FETCH_HEAD
+test "$(git rev-parse HEAD)" = "$METAPACKAGE_SHA"
 git -c 'url.https://github.com/.insteadOf=git@github.com:' submodule update --init --recursive
 ```
 
-For an exact candidate run, fetch and check out the `candidate.sha` from
-`e2e-source.json` in `candidate.path` before installing dependencies. A manual
-branch override uses the current tips of the selected branches when it runs.
+For a CLI candidate (PR head or release event commit), set `CLI_SHA` to
+`candidate.sha` from the artifact. Use Node.js 24 and the independent CLI
+and testpack lockfiles. The CLI lockfile selects the client version. From the
+metapackage root, run:
+
+```sh
+set -e
+git -C packages/cli fetch --no-tags https://github.com/diplodoc-platform/cli.git "$CLI_SHA"
+git -C packages/cli checkout --detach FETCH_HEAD
+test "$(git -C packages/cli rev-parse HEAD)" = "$CLI_SHA"
+npm ci --prefix packages/cli --no-workspaces --ignore-scripts
+npm ci --prefix devops/testpack --no-workspaces --ignore-scripts
+npm run --prefix packages/cli --no-workspaces build
+npm run --prefix devops/testpack --no-workspaces build
+cd devops/testpack
+node ../../packages/cli/build/index.js build -i docs/input -o docs/output
+node_modules/.bin/playwright install --with-deps chromium
+export CI=true PR_SHA="$CLI_SHA" TESTPACK_ROOT="$PWD"
+export CANDIDATE_CORPUS="$PWD/docs/output" BROWSER_ARTIFACTS="$PWD/.playwright/cli"
+mkdir -p "$BROWSER_ARTIFACTS"
+node scripts/candidate-browser.js
+node_modules/.bin/playwright test --config "$BROWSER_ARTIFACTS/candidate-playwright.config.ts" \
+  --update-snapshots=none --output .playwright/result
+```
+
+Append `--grep '<test title>'` to that last command to isolate a failure.
+Check `.playwright/cli/candidate-browser.json` for the SHA and corpus digest,
+`.playwright/cli/playwright-report/index.html` for the report and
+`.playwright/cli/browser-results.json` for the JSON results.
+
+For metapackage and other workspace runs, use the following commands instead.
+For a non-CLI candidate, first fetch and check out `candidate.sha` in
+`candidate.path`. A manual branch override uses the current tips of the
+selected branches when it runs. The testpack must resolve the workspace CLI,
+and the CLI must load the client manifest from the workspace.
 
 ```sh
 npm install
 npm run reset -- -u -q
 npx playwright install chromium
 npm run build
-npm install @diplodoc/cli --ignore-scripts
-npm run reset -- -u -q
+npm rebuild @diplodoc/cli --ignore-scripts
+node -e "
+  const assert = require('node:assert/strict');
+  const cli = require.resolve('@diplodoc/cli', {paths: ['./devops/testpack']});
+  assert.equal(cli, require.resolve('./packages/cli/build/index.js'));
+  const manifest = require.resolve('@diplodoc/client/manifest', {paths: ['./packages/cli/scripts']});
+  assert.ok(manifest.startsWith(process.cwd() + '/packages/client/'), 'Unexpected client: ' + manifest);
+"
 CI=true npm run test
 ```
 
@@ -86,7 +129,7 @@ On Linux without the browser system libraries, use
 `npx playwright install --with-deps chromium` in the setup above.
 
 The workflow uploads `test-results` when Playwright completes successfully or
-fails. Locally, open `devops/testpack/.playwright/html/index.html` or inspect
+fails. For workspace runs, open `devops/testpack/.playwright/html/index.html` or inspect
 `.playwright/json/results.json` and `.playwright/result/` in the testpack
 directory. After building, use `npm exec --workspace=@diplodoc/testpack --
 playwright test --grep '<test title>'` to rerun a particular case.
