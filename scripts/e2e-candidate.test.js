@@ -122,6 +122,21 @@ test("rejects unregistered repositories and mismatched fetched commits", () => {
   );
 });
 
+test("the CLI candidate must replace the directory used to build the corpus", () => {
+  const cli = "diplodoc-platform/cli";
+  const env = {
+    ...baseEnv,
+    E2E_CALLER_REPOSITORY: cli,
+    E2E_CANDIDATE_REPOSITORY: cli,
+  };
+  const url = `https://github.com/${cli}.git`;
+  const { git, calls } = fixtureGit({ path: "packages/other", url });
+  assert.throws(() => bindCandidate(env, "/workspace", git), /CLI we build/);
+  assert.ok(!calls.some(({ args }) => args[0] === "fetch"));
+  const mapped = fixtureGit({ path: "packages/cli", url });
+  assert.equal(bindCandidate(env, "/workspace", mapped.git).candidate.sha, sha);
+});
+
 test("ordinary metapackage runs preserve the pinned baseline without a candidate", () => {
   const { git, calls } = fixtureGit();
   assert.equal(
@@ -221,12 +236,14 @@ test("reusable E2E runs read-only without secrets and preserves browser report e
   assert.match(source, /repository: diplodoc-platform\/diplodoc/);
   assert.match(source, /persist-credentials: false/);
   assert.doesNotMatch(source, /secrets\.|pull_request_target/);
+  assert.doesNotMatch(source, /npm (?:i|install) @diplodoc\/cli/);
+  assert.ok(source.includes("npm rebuild @diplodoc/cli --ignore-scripts"));
+  assert.ok(source.includes("require.resolve('@diplodoc/client/manifest'"));
+  assert.ok(source.includes("require.resolve('./packages/cli/build/index.js')"));
   assert.equal((source.match(/candidate_repository:/g) || []).length, 2);
   assert.equal((source.match(/candidate_sha:/g) || []).length, 2);
-  assert.ok(
-    source.indexOf("run: node scripts/e2e-candidate.js") <
-      source.indexOf("- name: Setup node_modules"),
-  );
+  const binding = source.indexOf("run: node scripts/e2e-candidate.js");
+  assert.ok(binding >= 0 && binding < source.indexOf("- name: Setup node_modules"));
   assert.ok(
     source.includes(`if [ "$STANDALONE_CLI" != 'true' ]; then
             exec npm run test

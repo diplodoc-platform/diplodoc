@@ -5,6 +5,7 @@ permissions:
 
 # The metapackage commit pins its submodules. A dispatch or reusable caller
 # may replace those pins with an explicit candidate or branch override.
+# Metapackage PRs call this workflow from e2e-pr.yaml after path selection.
 
 # Set custom run name to include trigger_id for reliable tracking
 run-name: ${{ inputs.trigger_id && format('E2E Tests [ID:{0}]', inputs.trigger_id) || 'E2E Tests' }}
@@ -13,23 +14,6 @@ on:
   push:
     branches:
       - master
-  pull_request:
-    paths:
-      - ".github/workflows/e2e-tests.yaml"
-      - ".gitmodules"
-      - ".npmrc"
-      - "nx.json"
-      - "package.json"
-      - "package-lock.json"
-      - "packages/**"
-      - "extensions/**"
-      - "devops/infra"
-      - "devops/testpack"
-      - "scripts/e2e-candidate.js"
-      - "scripts/e2e-candidate.test.js"
-      - "scripts/e2e-artifacts.test.js"
-      - "scripts/nx.js"
-      - "scripts/reset.js"
 
   # Allow manual trigger with parameters
   workflow_dispatch:
@@ -175,19 +159,17 @@ jobs:
         if: env.STANDALONE_CLI != 'true'
         run: npm run build -- --verbose
 
-      - name: Link CLI binaries
+      - name: Link the built workspace CLI without installing a registry version
         if: env.STANDALONE_CLI != 'true'
-        run: npm i @diplodoc/cli --ignore-scripts
-
-      # The install above prunes everything it does not know about, including the
-      # @diplodoc/infra link that reset puts next to each workspace root. Without
-      # it Playwright cannot resolve the "extends" of devops/testpack/tsconfig.json
-      # — it looks only in node_modules adjacent to that file and never walks up
-      # to the workspace link in the repository root. Re-run reset so the layout
-      # survives into the test step; -q makes it a relink with no reinstall.
-      - name: Restore workspace links
-        if: env.STANDALONE_CLI != 'true'
-        run: npm run reset -- -u -q
+        run: |
+          npm rebuild @diplodoc/cli --ignore-scripts
+          node -e "
+            const assert = require('node:assert/strict');
+            const cli = require.resolve('@diplodoc/cli', {paths: ['./devops/testpack']});
+            assert.equal(cli, require.resolve('./packages/cli/build/index.js'));
+            const manifest = require.resolve('@diplodoc/client/manifest', {paths: ['./packages/cli/scripts']});
+            assert.ok(manifest.startsWith(process.cwd() + '/packages/client/'), 'Unexpected client: ' + manifest);
+          "
 
       - name: Run E2E tests
         id: browser

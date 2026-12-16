@@ -64,6 +64,10 @@ export function bindCandidate(env, root = process.cwd(), git = runGit) {
     "Candidate must map to exactly one registered submodule",
   );
   const path = matches[0];
+  // The standalone browser build always invokes packages/cli/build/index.js.
+  if (repository === "diplodoc-platform/cli") {
+    assert.equal(path, "packages/cli", "Candidate must be the CLI we build");
+  }
   assert.ok(
     !isAbsolute(path) &&
       !path.split(/[\\/]/).some((part) => part === ".." || part === "."),
