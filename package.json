@@ -63,6 +63,9 @@
     "i18next": {
       "typescript": "$typescript"
     },
+    "markdown-it-directive@2.0.7": {
+      "markdown-it": "^12.0.0 || ^13.0.0 || ^15.0.3"
+    },
     "react-i18next": {
       "typescript": "$typescript"
     },
