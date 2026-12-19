@@ -1,0 +1,62 @@
+name: Browser checks for pull requests
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    name: Select browser tests
+    runs-on: ubuntu-latest
+    outputs:
+      required: ${{ steps.paths.outputs.required }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - id: paths
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # Match the PR's three-dot diff, including gitlinks and both sides of renames.
+          files=$(git diff --name-only --no-renames --ignore-submodules=none "$BASE_SHA...$HEAD_SHA" -- \
+            .github/workflows/e2e-pr.yaml .github/workflows/e2e-tests.yaml \
+            .gitmodules .npmrc nx.json package.json package-lock.json \
+            packages extensions devops/infra devops/testpack \
+            scripts/e2e-candidate.js scripts/e2e-candidate.test.js scripts/e2e-artifacts.test.js \
+            scripts/nx.js scripts/reset.js)
+          if [[ -n "$files" ]]; then
+            echo "required=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "required=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  browser:
+    needs: changes
+    if: needs.changes.outputs.required == 'true'
+    uses: ./.github/workflows/e2e-tests.yaml
+
+  gate:
+    name: Public browser testpack gate
+    needs: [changes, browser]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require a successful selection and the expected browser result
+        shell: bash
+        env:
+          SELECTION: ${{ needs.changes.result }}
+          REQUIRED: ${{ needs.changes.outputs.required }}
+          BROWSER: ${{ needs.browser.result }}
+        run: |
+          echo "Selection=$SELECTION required=$REQUIRED browser=$BROWSER"
+          case "$SELECTION:$REQUIRED:$BROWSER" in
+            success:true:success|success:false:skipped) exit 0 ;;
+            *) exit 1 ;;
+          esac

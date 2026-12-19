@@ -5,6 +5,7 @@ permissions:
 
 # The metapackage commit pins its submodules. A dispatch or reusable caller
 # may replace those pins with an explicit candidate or branch override.
+# Metapackage PRs call this workflow from e2e-pr.yaml after path selection.
 
 # Set custom run name to include trigger_id for reliable tracking
 run-name: ${{ inputs.trigger_id && format('E2E Tests [ID:{0}]', inputs.trigger_id) || 'E2E Tests' }}
@@ -13,23 +14,6 @@ on:
   push:
     branches:
       - master
-  pull_request:
-    paths:
-      - ".github/workflows/e2e-tests.yaml"
-      - ".gitmodules"
-      - ".npmrc"
-      - "nx.json"
-      - "package.json"
-      - "package-lock.json"
-      - "packages/**"
-      - "extensions/**"
-      - "devops/infra"
-      - "devops/testpack"
-      - "scripts/e2e-candidate.js"
-      - "scripts/e2e-candidate.test.js"
-      - "scripts/e2e-artifacts.test.js"
-      - "scripts/nx.js"
-      - "scripts/reset.js"
 
   # Allow manual trigger with parameters
   workflow_dispatch:
@@ -84,6 +68,8 @@ jobs:
     name: "Run E2E Tests"
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      STANDALONE_CLI: ${{ inputs.candidate_repository == 'diplodoc-platform/cli' }}
 
     steps:
       - name: Checkout repository
@@ -98,7 +84,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: ${{ vars.NODE_VERSION }}
+          node-version: ${{ vars.NODE_VERSION || '24' }}
           cache: "npm"
 
       - name: Install latest npm (>= 11.5.1)
@@ -144,32 +130,65 @@ jobs:
           retention-days: 7
 
       - name: Setup node_modules
+        if: env.STANDALONE_CLI != 'true'
         run: |
           npm i
           npm run reset -- -u -q
 
+      # Keep the CLI candidate's locked runtime independent of root React
+      # overrides and build exactly the fixtures the browser will serve.
+      - name: Build the standalone CLI and testpack
+        if: env.STANDALONE_CLI == 'true'
+        run: |
+          npm ci --prefix packages/cli --no-workspaces --ignore-scripts
+          npm ci --prefix devops/testpack --no-workspaces --ignore-scripts
+          npm run --prefix packages/cli --no-workspaces build
+          npm run --prefix devops/testpack --no-workspaces build
+          cd devops/testpack
+          node ../../packages/cli/build/index.js build -i docs/input -o docs/output
+
       - name: Install Playwright browsers
-        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        if: steps.playwright-cache.outputs.cache-hit != 'true' && env.STANDALONE_CLI != 'true'
         run: npx playwright install --with-deps
 
+      - name: Install Chromium from the testpack lockfile
+        if: env.STANDALONE_CLI == 'true'
+        run: devops/testpack/node_modules/.bin/playwright install --with-deps chromium
+
       - name: Build projects
+        if: env.STANDALONE_CLI != 'true'
         run: npm run build -- --verbose
 
-      - name: Link CLI binaries
-        run: npm i @diplodoc/cli --ignore-scripts
-
-      # The install above prunes everything it does not know about, including the
-      # @diplodoc/infra link that reset puts next to each workspace root. Without
-      # it Playwright cannot resolve the "extends" of devops/testpack/tsconfig.json
-      # — it looks only in node_modules adjacent to that file and never walks up
-      # to the workspace link in the repository root. Re-run reset so the layout
-      # survives into the test step; -q makes it a relink with no reinstall.
-      - name: Restore workspace links
-        run: npm run reset -- -u -q
+      - name: Link the built workspace CLI without installing a registry version
+        if: env.STANDALONE_CLI != 'true'
+        run: |
+          npm rebuild @diplodoc/cli --ignore-scripts
+          node -e "
+            const assert = require('node:assert/strict');
+            const cli = require.resolve('@diplodoc/cli', {paths: ['./devops/testpack']});
+            assert.equal(cli, require.resolve('./packages/cli/build/index.js'));
+            const manifest = require.resolve('@diplodoc/client/manifest', {paths: ['./packages/cli/scripts']});
+            assert.ok(manifest.startsWith(process.cwd() + '/packages/client/'), 'Unexpected client: ' + manifest);
+          "
 
       - name: Run E2E tests
         id: browser
-        run: npm run test
+        env:
+          CLI_CANDIDATE_SHA: ${{ inputs.candidate_sha }}
+        run: |
+          if [ "$STANDALONE_CLI" != 'true' ]; then
+            exec npm run test
+          fi
+
+          cd devops/testpack
+          export PR_SHA="$CLI_CANDIDATE_SHA"
+          export TESTPACK_ROOT="$PWD" CANDIDATE_CORPUS="$PWD/docs/output"
+          export BROWSER_ARTIFACTS="$PWD/.playwright/cli"
+          mkdir -p "$BROWSER_ARTIFACTS"
+          node scripts/candidate-browser.js
+          node_modules/.bin/playwright test \
+            --config "$BROWSER_ARTIFACTS/candidate-playwright.config.ts" \
+            --update-snapshots=none --output .playwright/result
 
       - name: Upload test results
         if: always() && (steps.browser.outcome == 'success' || steps.browser.outcome == 'failure')
@@ -180,6 +199,7 @@ jobs:
             devops/testpack/.playwright/result/
             devops/testpack/.playwright/html/
             devops/testpack/.playwright/json/
+            devops/testpack/.playwright/cli/
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 7

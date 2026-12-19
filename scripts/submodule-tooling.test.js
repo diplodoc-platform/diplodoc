@@ -53,6 +53,12 @@ test('Update Submodules verifies the workspace lock before committing new pins',
   assert.match(steps[lock].run, /git diff --quiet --ignore-submodules=dirty/);
   assert.match(steps[lock].run, /npm install --package-lock-only --ignore-scripts/);
   assert.match(steps[lock].run, /npm ci --ignore-scripts/);
+  for (const check of [
+    'npm ls @gravity-ui/page-constructor @gravity-ui/components @gravity-ui/uikit --all',
+    'npm ls --workspaces --depth=0 markdown-it',
+  ]) {
+    assert.ok(steps[lock].run.indexOf(check) > steps[lock].run.indexOf('npm ci'));
+  }
   assert.equal(steps[push].if, undefined, 'lockfile failure must block the push');
 });
 

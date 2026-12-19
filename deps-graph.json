@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-24T17:42:43.663Z",
+  "generatedAt": "2026-12-19T19:53:23.879Z",
   "nodes": [
     {
       "npm": "@diplodoc/ajv",
@@ -221,6 +221,20 @@
     },
     {
       "from": "@diplodoc/cli",
+      "to": "@diplodoc/cut-extension",
+      "fromShort": "cli",
+      "toShort": "cut-extension",
+      "type": "prod"
+    },
+    {
+      "from": "@diplodoc/cli",
+      "to": "@diplodoc/directive",
+      "fromShort": "cli",
+      "toShort": "directive",
+      "type": "prod"
+    },
+    {
+      "from": "@diplodoc/cli",
       "to": "@diplodoc/latex-extension",
       "fromShort": "cli",
       "toShort": "latex-extension",
@@ -242,6 +256,13 @@
     },
     {
       "from": "@diplodoc/cli",
+      "to": "@diplodoc/notes-extension",
+      "fromShort": "cli",
+      "toShort": "notes-extension",
+      "type": "prod"
+    },
+    {
+      "from": "@diplodoc/cli",
       "to": "@diplodoc/openapi-extension",
       "fromShort": "cli",
       "toShort": "openapi-extension",
@@ -260,6 +281,13 @@
       "fromShort": "cli",
       "toShort": "search-extension",
       "type": "dev"
+    },
+    {
+      "from": "@diplodoc/cli",
+      "to": "@diplodoc/tabs-extension",
+      "fromShort": "cli",
+      "toShort": "tabs-extension",
+      "type": "prod"
     },
     {
       "from": "@diplodoc/cli",
@@ -371,7 +399,7 @@
       "to": "@diplodoc/utils",
       "fromShort": "folding-headings-extension",
       "toShort": "utils",
-      "type": "dev"
+      "type": "prod"
     },
     {
       "from": "@diplodoc/html-extension",
@@ -501,6 +529,13 @@
     },
     {
       "from": "@diplodoc/transform",
+      "to": "@diplodoc/notes-extension",
+      "fromShort": "transform",
+      "toShort": "notes-extension",
+      "type": "prod"
+    },
+    {
+      "from": "@diplodoc/transform",
       "to": "@diplodoc/tabs-extension",
       "fromShort": "transform",
       "toShort": "tabs-extension",
@@ -522,6 +557,13 @@
     },
     {
       "from": "@diplodoc/translation",
+      "to": "@diplodoc/cut-extension",
+      "fromShort": "translation",
+      "toShort": "cut-extension",
+      "type": "prod"
+    },
+    {
+      "from": "@diplodoc/translation",
       "to": "@diplodoc/directive",
       "fromShort": "translation",
       "toShort": "directive",
@@ -529,9 +571,30 @@
     },
     {
       "from": "@diplodoc/translation",
+      "to": "@diplodoc/file-extension",
+      "fromShort": "translation",
+      "toShort": "file-extension",
+      "type": "prod"
+    },
+    {
+      "from": "@diplodoc/translation",
+      "to": "@diplodoc/notes-extension",
+      "fromShort": "translation",
+      "toShort": "notes-extension",
+      "type": "prod"
+    },
+    {
+      "from": "@diplodoc/translation",
       "to": "@diplodoc/sentenizer",
       "fromShort": "translation",
       "toShort": "sentenizer",
+      "type": "prod"
+    },
+    {
+      "from": "@diplodoc/translation",
+      "to": "@diplodoc/tabs-extension",
+      "fromShort": "translation",
+      "toShort": "tabs-extension",
       "type": "prod"
     },
     {
@@ -589,6 +652,34 @@
       "fromShort": "vsc",
       "toShort": "yfmlint",
       "type": "prod"
+    },
+    {
+      "from": "@diplodoc/yfmlint",
+      "to": "@diplodoc/cut-extension",
+      "fromShort": "yfmlint",
+      "toShort": "cut-extension",
+      "type": "dev"
+    },
+    {
+      "from": "@diplodoc/yfmlint",
+      "to": "@diplodoc/directive",
+      "fromShort": "yfmlint",
+      "toShort": "directive",
+      "type": "dev"
+    },
+    {
+      "from": "@diplodoc/yfmlint",
+      "to": "@diplodoc/notes-extension",
+      "fromShort": "yfmlint",
+      "toShort": "notes-extension",
+      "type": "dev"
+    },
+    {
+      "from": "@diplodoc/yfmlint",
+      "to": "@diplodoc/tabs-extension",
+      "fromShort": "yfmlint",
+      "toShort": "tabs-extension",
+      "type": "dev"
     },
     {
       "from": "@diplodoc/yfmlint",
