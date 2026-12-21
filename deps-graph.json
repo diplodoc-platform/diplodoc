@@ -14,6 +14,12 @@
       "path": "extensions/algolia"
     },
     {
+      "npm": "@diplodoc/calc-extension",
+      "shortId": "calc-extension",
+      "repo": "calc-extension",
+      "path": "extensions/calc"
+    },
+    {
       "npm": "@diplodoc/cli",
       "shortId": "cli",
       "repo": "cli",
@@ -184,6 +190,13 @@
       "fromShort": "algolia-extension",
       "toShort": "search-extension",
       "type": "prod"
+    },
+    {
+      "from": "@diplodoc/calc-extension",
+      "to": "@diplodoc/cli",
+      "fromShort": "calc-extension",
+      "toShort": "cli",
+      "type": "dev"
     },
     {
       "from": "@diplodoc/cli",
@@ -703,6 +716,7 @@
     "yfmlint",
     "cli",
     "algolia-extension",
+    "calc-extension",
     "testpack",
     "vsc"
   ]
