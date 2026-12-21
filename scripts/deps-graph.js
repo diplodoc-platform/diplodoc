@@ -14,6 +14,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { basename, join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { loadYaml } from './release-train/yaml-loader.js';
 
 const ROOT = process.cwd();
@@ -229,7 +230,6 @@ export function buildDepsGraph(options = {}) {
   );
 
   return {
-    generatedAt: new Date().toISOString(),
     nodes: [...npmToNode.values()].sort((a, b) => a.npm.localeCompare(b.npm)),
     edges: edges.sort(
       (a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to),
@@ -378,7 +378,6 @@ export function loadReleaseTrainConfig(path = join(ROOT, 'release-train.yml')) {
 function main() {
   const check = process.argv.includes('--check');
   const graph = buildDepsGraph();
-  const json = JSON.stringify(graph, null, 2) + '\n';
 
   if (check) {
     if (!existsSync(OUTPUT)) {
@@ -386,9 +385,7 @@ function main() {
       process.exit(1);
     }
     const existing = JSON.parse(readFileSync(OUTPUT, 'utf8'));
-    const fresh = buildDepsGraph();
-    const strip = (g) => JSON.stringify({ nodes: g.nodes, edges: g.edges, topoOrder: g.topoOrder });
-    if (strip(existing) !== strip(fresh)) {
+    if (!isDeepStrictEqual(existing, graph)) {
       console.error('deps-graph.json is out of date — run node scripts/deps-graph.js');
       process.exit(1);
     }
@@ -396,7 +393,7 @@ function main() {
     return;
   }
 
-  writeFileSync(OUTPUT, json);
+  writeFileSync(OUTPUT, JSON.stringify(graph, null, 2) + '\n');
   console.log(`Wrote ${OUTPUT} (${graph.nodes.length} nodes, ${graph.edges.length} edges)`);
 }
 

@@ -11,6 +11,10 @@ test('shortId strips scope', () => {
   assert.equal(shortId('@diplodoc/cli'), 'cli');
 });
 
+test('the dependency graph omits the generation timestamp', () => {
+  assert.equal(Object.hasOwn(buildDepsGraph(), 'generatedAt'), false);
+});
+
 test('cli depends on color-extension in graph', () => {
   const graph = buildDepsGraph();
   const edge = graph.edges.find(
