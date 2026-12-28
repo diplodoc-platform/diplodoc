@@ -612,6 +612,27 @@
     },
     {
       "from": "@diplodoc/vsc",
+      "to": "@diplodoc/color-extension",
+      "fromShort": "vsc",
+      "toShort": "color-extension",
+      "type": "prod"
+    },
+    {
+      "from": "@diplodoc/vsc",
+      "to": "@diplodoc/cut-extension",
+      "fromShort": "vsc",
+      "toShort": "cut-extension",
+      "type": "prod"
+    },
+    {
+      "from": "@diplodoc/vsc",
+      "to": "@diplodoc/file-extension",
+      "fromShort": "vsc",
+      "toShort": "file-extension",
+      "type": "prod"
+    },
+    {
+      "from": "@diplodoc/vsc",
       "to": "@diplodoc/html-extension",
       "fromShort": "vsc",
       "toShort": "html-extension",
@@ -629,6 +650,27 @@
       "to": "@diplodoc/mermaid-extension",
       "fromShort": "vsc",
       "toShort": "mermaid-extension",
+      "type": "prod"
+    },
+    {
+      "from": "@diplodoc/vsc",
+      "to": "@diplodoc/notes-extension",
+      "fromShort": "vsc",
+      "toShort": "notes-extension",
+      "type": "prod"
+    },
+    {
+      "from": "@diplodoc/vsc",
+      "to": "@diplodoc/page-constructor-extension",
+      "fromShort": "vsc",
+      "toShort": "page-constructor-extension",
+      "type": "prod"
+    },
+    {
+      "from": "@diplodoc/vsc",
+      "to": "@diplodoc/tabs-extension",
+      "fromShort": "vsc",
+      "toShort": "tabs-extension",
       "type": "prod"
     },
     {
