@@ -54,7 +54,7 @@ test('Update Submodules verifies the workspace lock before committing new pins',
   assert.match(steps[lock].run, /npm install --package-lock-only --ignore-scripts/);
   assert.match(steps[lock].run, /npm ci --ignore-scripts/);
   for (const check of [
-    'npm ls @gravity-ui/page-constructor @gravity-ui/components @gravity-ui/uikit --all',
+    'npm ls @gravity-ui/page-constructor @gravity-ui/components @gravity-ui/uikit @gravity-ui/markdown-editor --all',
     'npm ls --workspaces --depth=0 markdown-it',
   ]) {
     assert.ok(steps[lock].run.indexOf(check) > steps[lock].run.indexOf('npm ci'));
@@ -105,5 +105,25 @@ test('workspace lock keeps the shared i18next packages and declared TypeScript',
         `stale TypeScript alias: ${location}`,
       );
     }
+  }
+});
+
+test('VSC uses the shared Gravity UI stack in the workspace lock', () => {
+  const { packages } = JSON.parse(
+    readFileSync(new URL('../package-lock.json', import.meta.url), 'utf8'),
+  );
+  for (const name of [
+    '@gravity-ui/components',
+    '@gravity-ui/markdown-editor',
+    '@gravity-ui/page-constructor',
+    '@gravity-ui/uikit',
+  ]) {
+    assert.ok(packages['packages/vsc'].dependencies[name], name);
+    assert.ok(packages[`node_modules/${name}`], `missing shared ${name}`);
+    assert.equal(
+      packages[`packages/vsc/node_modules/${name}`],
+      undefined,
+      `VSC shadows the shared ${name}`,
+    );
   }
 });
